@@ -1,22 +1,6 @@
 
-import "./globals.css";
+import { redirect } from "next/navigation";
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-
-  <html lang="en" suppressHydrationWarning>
-
-    <body suppressHydrationWarning>
-
-      {children}
-
-    </body>
-
-  </html>
-  );
+export default function Home() {
+  redirect("/login");
 }
-
