@@ -3,6 +3,9 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiClient } from "@/lib/api";
+import { setTokens } from "@/lib/auth";
 
 function PokeBallLogo() {
   return (
@@ -52,18 +55,49 @@ function LockIcon() {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleLogin(event: FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
+    setLoading(true);
 
-    setMessage(
-      "Your login form is working! Backend authentication will be connected next."
-    );
+    try {
+      const data = await apiClient<{
+        accessToken?: string;
+        refreshToken?: string;
+        error?: string;
+      }>("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+        }),
+      });
+
+      if (!data.accessToken) {
+        throw new Error(data.error || "Invalid username or password.");
+      }
+
+      setTokens(data.accessToken, data.refreshToken, rememberMe);
+      setMessage("Login successful! Welcome, Trainer!");
+      router.push("/dashboard");
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to connect to the server. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -284,10 +318,13 @@ export default function LoginPage() {
                 {/* Submit */}
                 <button
                   type="submit"
-                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 py-3.5 text-xs font-extrabold uppercase tracking-[0.13em] text-[#171717] shadow-[0_5px_18px_rgba(250,204,21,0.12)] transition duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-[0_8px_25px_rgba(250,204,21,0.2)] active:translate-y-0"
+                  disabled={loading}
+                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 py-3.5 text-xs font-extrabold uppercase tracking-[0.13em] text-[#171717] shadow-[0_5px_18px_rgba(250,204,21,0.12)] transition duration-200 hover:-translate-y-0.5 hover:bg-yellow-300 hover:shadow-[0_8px_25px_rgba(250,204,21,0.2)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Enter PokéPortal
-                  <span className="text-base transition-transform group-hover:translate-x-1">→</span>
+                  {loading ? "Authenticating..." : "Enter PokéPortal"}
+                  {!loading && (
+                    <span className="text-base transition-transform group-hover:translate-x-1">→</span>
+                  )}
                 </button>
 
                 {message && (

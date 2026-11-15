@@ -3,6 +3,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { apiClient } from "@/lib/api";
 
 function PokeBallLogo() {
   return (
@@ -80,6 +82,8 @@ function UserIcon() {
 }
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -90,7 +94,7 @@ export default function RegisterPage() {
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
 
-  function handleRegister(event: FormEvent<HTMLFormElement>) {
+  async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setMessage("");
@@ -114,9 +118,29 @@ export default function RegisterPage() {
       return;
     }
 
-    setMessage(
-      "Your trainer details are valid! Backend registration will be connected next."
-    );
+    setLoading(true);
+
+    try {
+      await apiClient("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+        }),
+      });
+
+      setMessage("Trainer account created! Redirecting to login...");
+      window.setTimeout(() => router.push("/login"), 900);
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to create your account. Please try again."
+      );
+      setIsError(true);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -323,12 +347,15 @@ export default function RegisterPage() {
                 {/* Submit */}
                 <button
                   type="submit"
-                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 py-3.5 text-xs font-extrabold uppercase tracking-[0.13em] text-[#171717] transition hover:-translate-y-0.5 hover:bg-yellow-300 active:translate-y-0"
+                  disabled={loading}
+                  className="group flex w-full items-center justify-center gap-2 rounded-xl bg-yellow-400 py-3.5 text-xs font-extrabold uppercase tracking-[0.13em] text-[#171717] transition hover:-translate-y-0.5 hover:bg-yellow-300 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Trainer Account
-                  <span className="text-base transition-transform group-hover:translate-x-1">
-                    →
-                  </span>
+                  {loading ? "Creating Account..." : "Create Trainer Account"}
+                  {!loading && (
+                    <span className="text-base transition-transform group-hover:translate-x-1">
+                      →
+                    </span>
+                  )}
                 </button>
 
                 {/* Message */}

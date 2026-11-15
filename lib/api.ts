@@ -11,31 +11,43 @@ export async function apiClient<T>(
 ): Promise<T> {
   const { requiresAuth = false, headers, ...restOptions } = options;
 
-  const defaultHeaders: Record<string, string> = {
+  const requestHeaders: Record<string, string> = {
     "Content-Type": "application/json",
+    ...(headers as Record<string, string> | undefined),
   };
 
   if (requiresAuth) {
     const token = getAccessToken();
-    if (token) {
-      defaultHeaders["Authorization"] = `Bearer ${token}`;
-    }
+    if (token) requestHeaders.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${CONFIG.API_BASE_URL}${endpoint}`, {
-    headers: {
-      ...defaultHeaders,
-      ...headers,
-    },
-    ...restOptions,
-  });
+  let response: Response;
 
-  const data = await response.json();
+  try {
+    response = await fetch(`${CONFIG.API_BASE_URL}${endpoint}`, {
+      ...restOptions,
+      headers: requestHeaders,
+    });
+  } catch {
+    throw new Error(
+      "Cannot reach the backend. Please check the server and try again."
+    );
+  }
 
-  if (!response.ok) {
-    const errorMessage =
-      Array.isArray(data.message) ? data.message.join(", ") : data.message || "An unexpected error occurred.";
-    throw new Error(errorMessage);
+  const raw = await response.text();
+  let data: any = {};
+
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    data = { message: raw || "The server returned an unreadable response." };
+  }
+
+  if (!response.ok || data.error) {
+    const message = Array.isArray(data.message)
+      ? data.message.join(", ")
+      : data.message || data.error || "An unexpected error occurred.";
+    throw new Error(message);
   }
 
   return data as T;
