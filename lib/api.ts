@@ -5,6 +5,21 @@ interface FetchOptions extends RequestInit {
   requiresAuth?: boolean;
 }
 
+/**
+ * Same as a normal Error, but also carries the HTTP status code so pages can
+ * react to it (for example, redirect to login on 401).
+ * status 0 means the server could not be reached at all.
+ */
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status = 0) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function apiClient<T>(
   endpoint: string,
   options: FetchOptions = {}
@@ -29,8 +44,9 @@ export async function apiClient<T>(
       headers: requestHeaders,
     });
   } catch {
-    throw new Error(
-      "Cannot reach the backend. Please check the server and try again."
+    throw new ApiError(
+      "Cannot reach the backend. Please check the server and try again.",
+      0
     );
   }
 
@@ -47,7 +63,7 @@ export async function apiClient<T>(
     const message = Array.isArray(data.message)
       ? data.message.join(", ")
       : data.message || data.error || "An unexpected error occurred.";
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return data as T;
