@@ -17,5 +17,7 @@ export const CONFIG = {
     REGISTER: "/auth/register",
     POSITIONS: "/positions",
     TRAINERS: "/trainers",
+    POKEMON: "/pokemon",
+    TYPES: "/types",
   },
 } as const;
